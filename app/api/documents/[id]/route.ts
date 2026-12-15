@@ -1,8 +1,8 @@
-import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getCurrentUser } from "@/lib/current-user";
+import { findDocumentAccess } from "@/lib/document-access";
 import { prisma } from "@/lib/prisma";
 
 type RouteContext = {
@@ -11,73 +11,15 @@ type RouteContext = {
   }>;
 };
 
-const updateDocumentSchema = z
-  .object({
-    title: z
-      .string()
-      .trim()
-      .min(1, "Title cannot be empty")
-      .max(200, "Title cannot exceed 200 characters")
-      .optional(),
-
-    content: z
-      .unknown()
-      .refine(
-        (value) =>
-          value !== null &&
-          typeof value === "object" &&
-          !Array.isArray(value),
-        "Content must be a JSON object"
-      )
-      .optional(),
-  })
-  .refine(
-    (data) =>
-      data.title !== undefined ||
-      data.content !== undefined,
-    {
-      message: "Provide a title or content to update",
-    }
-  );
-
-async function findDocumentAccess(
-  documentId: string,
-  userId: string
-) {
-  const document = await prisma.document.findUnique({
-    where: {
-      id: documentId,
-    },
-    include: {
-      permissions: {
-        where: {
-          userId,
-        },
-        select: {
-          role: true,
-        },
-      },
-    },
-  });
-
-  if (!document) {
-    return null;
-  }
-
-  const role =
-    document.ownerId === userId
-      ? "OWNER"
-      : document.permissions[0]?.role;
-
-  if (!role) {
-    return null;
-  }
-
-  return {
-    document,
-    role,
-  };
-}
+// Only the title is updated over HTTP. Document content is owned by Yjs
+// and saved by the collaboration server, so there is one source of truth.
+const updateDocumentSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title cannot be empty")
+    .max(200, "Title cannot exceed 200 characters"),
+});
 
 export async function GET(
   _request: Request,
@@ -107,7 +49,10 @@ export async function GET(
       );
     }
 
-    const { permissions, ...document } = access.document;
+    // Leave out the permission rows and the binary Yjs state:
+    // the browser gets live content from the collaboration server.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { permissions, yjsState, ...document } = access.document;
 
     return NextResponse.json({
       document: {
@@ -178,23 +123,13 @@ export async function PATCH(
       );
     }
 
-    const updateData: Prisma.DocumentUpdateInput = {};
-
-    if (validationResult.data.title !== undefined) {
-      updateData.title = validationResult.data.title;
-    }
-
-    if (validationResult.data.content !== undefined) {
-      updateData.content =
-        validationResult.data
-          .content as Prisma.InputJsonValue;
-    }
-
     const document = await prisma.document.update({
       where: {
         id,
       },
-      data: updateData,
+      data: {
+        title: validationResult.data.title,
+      },
       select: {
         id: true,
         title: true,
