@@ -5,7 +5,6 @@ import { useCallback, useState } from "react";
 import {
   HocuspocusProviderWebsocketComponent,
   HocuspocusRoom,
-  useHocuspocusConnectionStatus,
 } from "@hocuspocus/provider-react";
 
 // NEXT_PUBLIC_ variables are copied into the browser bundle at build time.
@@ -47,44 +46,15 @@ export function CollaborationRoom({
         token={getToken}
         onAuthenticationFailed={() => setAccessDenied(true)}
       >
-        <ConnectionStatus accessDenied={accessDenied} />
-
-        {children}
+        {accessDenied ? (
+          <p className="text-sm text-red-600">
+            Live editing unavailable: you don&apos;t have access to this
+            document.
+          </p>
+        ) : (
+          children
+        )}
       </HocuspocusRoom>
     </HocuspocusProviderWebsocketComponent>
-  );
-}
-
-function ConnectionStatus({
-  accessDenied,
-}: {
-  accessDenied: boolean;
-}) {
-  const status = useHocuspocusConnectionStatus();
-
-  if (accessDenied) {
-    return (
-      <p className="mb-4 text-sm text-red-600">
-        Live editing unavailable: you don&apos;t have access to this
-        document.
-      </p>
-    );
-  }
-
-  return (
-    <p className="mb-4 text-sm text-slate-500">
-      Live editing:{" "}
-      <span
-        className={
-          status === "connected"
-            ? "text-emerald-600"
-            : status === "connecting"
-              ? "text-amber-600"
-              : "text-red-600"
-        }
-      >
-        {status}
-      </span>
-    </p>
   );
 }

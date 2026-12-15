@@ -3,18 +3,23 @@
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useHocuspocusProvider } from "@hocuspocus/provider-react";
 
+import type { PresenceUser } from "@/hooks/usePresence";
+
 type DocumentEditorProps = {
   editable: boolean;
+  // Who I am: shown on my cursor and avatar for everyone else.
+  user: PresenceUser;
 };
 
 // Must be rendered inside <CollaborationRoom>. The content lives in the
 // room's shared Y.Doc, not in React state: Yjs merges everyone's edits
 // and the collaboration server saves them.
-export function DocumentEditor({ editable }: DocumentEditorProps) {
+export function DocumentEditor({ editable, user }: DocumentEditorProps) {
   const provider = useHocuspocusProvider();
 
   const editor = useEditor(
@@ -29,6 +34,13 @@ export function DocumentEditor({ editable }: DocumentEditorProps) {
 
         Collaboration.configure({
           document: provider.document,
+        }),
+
+        // Live cursors. Shares `user` through Yjs awareness (temporary,
+        // never saved) and draws everyone else's cursor with their name.
+        CollaborationCaret.configure({
+          provider,
+          user,
         }),
       ],
       editable,
