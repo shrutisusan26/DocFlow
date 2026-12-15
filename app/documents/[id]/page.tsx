@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CollaborationRoom } from "@/components/CollaborationRoom";
 import { DocumentEditor } from "@/components/DocumentEditor";
+import { EditorStatusBar } from "@/components/EditorStatusBar";
 import { SharePanel } from "@/components/SharePanel";
 import { Button } from "@/components/ui/Button";
+import { colorForUser } from "@/lib/user-color";
 
 type DocumentRole = "OWNER" | "EDITOR" | "VIEWER";
 
@@ -18,6 +20,11 @@ type DocumentData = {
   role: DocumentRole;
   createdAt: string;
   updatedAt: string;
+};
+
+type CurrentUser = {
+  id: string;
+  name: string;
 };
 
 type TitleStatus = "idle" | "saving" | "saved" | "error";
@@ -31,6 +38,7 @@ export default function DocumentPage() {
   const documentId = params.id;
 
   const [document, setDocument] = useState<DocumentData | null>(null);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [title, setTitle] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -42,9 +50,13 @@ export default function DocumentPage() {
   useEffect(() => {
     async function loadDocument() {
       try {
-        const response = await fetch(`/api/documents/${documentId}`);
+        // Load the document and "who am I" at the same time.
+        const [response, meResponse] = await Promise.all([
+          fetch(`/api/documents/${documentId}`),
+          fetch("/api/auth/me"),
+        ]);
 
-        if (response.status === 401) {
+        if (response.status === 401 || meResponse.status === 401) {
           router.push("/login");
           return;
         }
@@ -56,14 +68,16 @@ export default function DocumentPage() {
           return;
         }
 
-        if (!response.ok) {
+        if (!response.ok || !meResponse.ok) {
           throw new Error("Unable to load document");
         }
 
         const data = await response.json();
         const loadedDocument = data.document as DocumentData;
+        const me = (await meResponse.json()).user as CurrentUser;
 
         setDocument(loadedDocument);
+        setCurrentUser({ id: me.id, name: me.name });
         setTitle(loadedDocument.title);
       } catch (error) {
         console.error("Load document error:", error);
@@ -137,6 +151,20 @@ export default function DocumentPage() {
   const canEdit =
     document?.role === "OWNER" || document?.role === "EDITOR";
 
+  // What I share with others for my cursor and avatar. useMemo keeps the
+  // same object between re-renders so the editor doesn't see a "new" user.
+  const presenceUser = useMemo(
+    () =>
+      currentUser
+        ? {
+            id: currentUser.id,
+            name: currentUser.name,
+            color: colorForUser(currentUser.id),
+          }
+        : null,
+    [currentUser]
+  );
+
   if (isLoading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-300">
@@ -145,7 +173,7 @@ export default function DocumentPage() {
     );
   }
 
-  if (loadError || !document) {
+  if (loadError || !document || !presenceUser) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center bg-slate-950 px-6 text-center text-white">
         <h1 className="text-2xl font-bold">Document unavailable</h1>
@@ -220,7 +248,11 @@ export default function DocumentPage() {
           {/* Document content is live: Yjs syncs it through the
               collaboration server, which also saves it automatically. */}
           <CollaborationRoom documentId={document.id}>
-            <DocumentEditor editable={canEdit} />
+            <EditorStatusBar
+              currentUserId={presenceUser.id}
+              canEdit={canEdit}
+            />
+            <DocumentEditor editable={canEdit} user={presenceUser} />
           </CollaborationRoom>
         </div>
       </section>

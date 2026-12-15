@@ -75,10 +75,12 @@ Fixed in milestone A: P1, P2, P3, P4, P5, P6, P8, and the page title from P7. St
 - ✅ `npm run collab` script, `dotenv` dependency, `.env.example`
 - ✅ Keep `Document.content` in sync from Yjs (for search, previews and exports)
 
-### Milestone B: Collaboration UX
-- ⬜ Live cursors and names (`CollaborationCaret` extension + Yjs awareness)
-- ⬜ "Who's here" avatars at the top of the document
-- ⬜ "Saving… / All changes saved" status
+### Milestone B: Collaboration UX ✅ DONE
+- ✅ Live cursors and names (`CollaborationCaret` extension + Yjs awareness)
+- ✅ "Who's here" avatars at the top of the document (`hooks/usePresence.ts`, one avatar per person even with several tabs)
+- ✅ "Saving… / All changes saved" status, plus "View only" and an offline message
+- ✅ Pinned `turbopack.root` in `next.config.ts` (the home folder's package.json confused Next.js about the project root)
+- ⬜ Later: the server should stamp each person's name/color so a modified browser can't pretend to be someone else in "who's here"
 
 ### Milestone C: Sharing completeness
 - ⬜ Remove someone's access (`DELETE /api/documents/[id]/permissions/[userId]`)

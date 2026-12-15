@@ -17,6 +17,7 @@
     "@hocuspocus/transformer": "^4.6.0",
     "@prisma/client": "^6.19.0",
     "@tiptap/extension-collaboration": "^3.29.2",
+    "@tiptap/extension-collaboration-caret": "^3.29.2",
     "@tiptap/pm": "^3.29.2",
     "@tiptap/react": "^3.29.2",
     "@tiptap/starter-kit": "^3.29.2",
