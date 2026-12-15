@@ -2,49 +2,56 @@
 
 import type { ReactNode } from "react";
 import { useEffect } from "react";
-import {
-  EditorContent,
-  useEditor,
-  type JSONContent,
-} from "@tiptap/react";
+import Collaboration from "@tiptap/extension-collaboration";
+import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { useHocuspocusProvider } from "@hocuspocus/provider-react";
 
 type DocumentEditorProps = {
-  initialContent: JSONContent;
   editable: boolean;
-  onChange: (content: JSONContent) => void;
 };
 
-export function DocumentEditor({
-  initialContent,
-  editable,
-  onChange,
-}: DocumentEditorProps) {
-  const editor = useEditor({
-    extensions: [StarterKit],
-    content: initialContent,
-    editable,
-    immediatelyRender: false,
+// Must be rendered inside <CollaborationRoom>. The content lives in the
+// room's shared Y.Doc, not in React state: Yjs merges everyone's edits
+// and the collaboration server saves them.
+export function DocumentEditor({ editable }: DocumentEditorProps) {
+  const provider = useHocuspocusProvider();
 
-    editorProps: {
-      attributes: {
-        class:
-          "min-h-[620px] outline-none " +
-          "[&_h1]:mb-4 [&_h1]:text-3xl [&_h1]:font-bold " +
-          "[&_h2]:mb-3 [&_h2]:text-2xl [&_h2]:font-bold " +
-          "[&_h3]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold " +
-          "[&_p]:mb-3 [&_p]:leading-8 " +
-          "[&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 " +
-          "[&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 " +
-          "[&_blockquote]:border-l-4 [&_blockquote]:border-slate-300 " +
-          "[&_blockquote]:pl-4 [&_blockquote]:italic",
+  const editor = useEditor(
+    {
+      extensions: [
+        StarterKit.configure({
+          // Normal undo would also undo other people's typing.
+          // The Collaboration extension adds a Yjs undo that only
+          // undoes *your* changes.
+          undoRedo: false,
+        }),
+
+        Collaboration.configure({
+          document: provider.document,
+        }),
+      ],
+      editable,
+      immediatelyRender: false,
+
+      editorProps: {
+        attributes: {
+          class:
+            "min-h-[620px] outline-none " +
+            "[&_h1]:mb-4 [&_h1]:text-3xl [&_h1]:font-bold " +
+            "[&_h2]:mb-3 [&_h2]:text-2xl [&_h2]:font-bold " +
+            "[&_h3]:mb-2 [&_h3]:text-xl [&_h3]:font-semibold " +
+            "[&_p]:mb-3 [&_p]:leading-8 " +
+            "[&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 " +
+            "[&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 " +
+            "[&_blockquote]:border-l-4 [&_blockquote]:border-slate-300 " +
+            "[&_blockquote]:pl-4 [&_blockquote]:italic",
+        },
       },
     },
-
-    onUpdate({ editor }) {
-      onChange(editor.getJSON());
-    },
-  });
+    // Re-create the editor if we switch to a different document room.
+    [provider]
+  );
 
   useEffect(() => {
     editor?.setEditable(editable);
